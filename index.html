@@ -71,6 +71,9 @@
     font: 14px/1.5 ui-monospace, "SF Mono", Menlo, monospace; margin: 12px 0;
   }
   #done .btn { margin-top: 10px; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .thumbs img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+  input[type=file] { padding: 10px; }
 </style>
 </head>
 <body>
@@ -93,6 +96,11 @@
       <h2>Products</h2>
       <div id="items"></div>
       <button type="button" class="btn btn-secondary" id="addItem">+ Add another product</button>
+
+      <label for="shots" style="margin-top:20px">Too many specs to type? Add screenshots <span class="opt">(optional)</span></label>
+      <input id="shots" type="file" accept="image/*" multiple>
+      <div id="thumbs" class="thumbs"></div>
+      <p class="hint">For example, a screenshot of your configuration on apple.com. You'll send these as a second step after the text message.</p>
     </section>
 
     <section>
@@ -119,6 +127,17 @@
         <input id="store" list="storeList" placeholder="Start typing a store name" required>
         <datalist id="storeList"></datalist>
         <p class="hint">Pick a suggestion or type any store name.</p>
+        <div class="row">
+          <div>
+            <label for="pickDate">Preferred pickup date</label>
+            <input id="pickDate" type="date" required>
+          </div>
+          <div>
+            <label for="pickTime">Preferred time</label>
+            <input id="pickTime" type="time" step="900" required>
+          </div>
+        </div>
+        <p class="hint">Some regions need a pickup slot. I'll confirm the closest available one.</p>
       </div>
 
       <div id="deliveryFields" class="hidden">
@@ -155,7 +174,13 @@
     <p>Messages should have opened with your request. <strong>Tap Send</strong> to deliver it.</p>
     <p class="hint">If Messages didn't open, copy the text below and send it as an iMessage to <strong id="toAddr"></strong>.</p>
     <pre id="preview"></pre>
-    <button type="button" class="btn btn-primary" id="openAgain">Open Messages again</button>
+    <div id="shotStep" class="hidden">
+      <h2 style="margin-top:20px">Step 2: send your screenshots</h2>
+      <p>After sending the text, tap below and choose <strong>Messages</strong>, then pick the conversation with <strong class="toAddr"></strong>.</p>
+      <p class="hint" id="shotFallback">If that button doesn't work, attach the screenshots in the same Messages conversation yourself (tap + then Photos).</p>
+      <button type="button" class="btn btn-primary" id="shareShots">Share screenshots</button>
+    </div>
+    <button type="button" class="btn btn-secondary" id="openAgain">Open Messages again</button>
     <button type="button" class="btn btn-secondary" id="copyBtn">Copy message</button>
     <button type="button" class="btn btn-link" id="editBtn">Edit request</button>
   </section>
@@ -209,6 +234,27 @@ const CATALOG = {
     { name: "Magic Keyboard (for iPad)" }, { name: "Magic Keyboard / Mouse / Trackpad (for Mac)" },
     { name: "Other accessory (describe in specs)" }
   ]
+};
+
+// Which fields are mandatory per category ("color", "config"), the label and
+// placeholder for the size/storage field. PRODUCT_RULES overrides per product.
+const CATEGORY_RULES = {
+  "iPhone":           { req: ["color", "config"], label: "Storage", ph: "e.g. 256GB" },
+  "Mac":              { req: ["color", "config"], label: "Memory / Storage", ph: "e.g. 16GB / 512GB" },
+  "iPad":             { req: ["color", "config"], label: "Storage", ph: "e.g. 256GB, Wi-Fi + Cellular" },
+  "Apple Watch":      { req: ["color", "config"], label: "Case size", ph: "e.g. 46mm" },
+  "AirPods":          { req: [], label: "Size / Option", ph: "" },
+  "Apple Vision Pro": { req: ["config"], label: "Storage", ph: "e.g. 256GB" },
+  "TV & Home":        { req: [], label: "Storage / Option", ph: "" },
+  "Displays":         { req: [], label: "Glass / Stand", ph: "e.g. nano-texture, tilt & height" },
+  "Accessories":      { req: [], label: "Size / Option", ph: "" }
+};
+const PRODUCT_RULES = {
+  "Mac mini":       { req: ["config"] },
+  "Mac Studio":     { req: ["config"] },
+  "AirPods Max 2":  { req: ["color"] },
+  "HomePod":        { req: ["color"] },
+  "HomePod mini 2": { req: ["color"] }
 };
 
 // Regions with a few suggested Apple Stores (friends can type any store).
@@ -286,16 +332,39 @@ function addItem() {
     <label>Product</label>
     <select class="product" required>${productOptionsHTML()}</select>
     <div class="row">
-      <div><label>Color <span class="opt">(optional)</span></label><input class="color" placeholder="e.g. Space Black"></div>
-      <div><label>Storage / Size <span class="opt">(optional)</span></label><input class="config" placeholder="e.g. 256GB, 46mm"></div>
+      <div><label>Color <span class="opt color-opt">(optional)</span></label><input class="color" placeholder="e.g. Space Black"></div>
+      <div><label><span class="config-label">Storage / Size</span> <span class="opt config-opt">(optional)</span></label><input class="config" placeholder="e.g. 256GB, 46mm"></div>
     </div>
     <div class="row">
       <div><label>Quantity</label><input class="qty" type="number" min="1" value="1" inputmode="numeric" required></div>
       <div><label>Other specs <span class="opt">(optional)</span></label><input class="specs" placeholder="e.g. chip, RAM, band size"></div>
     </div>`;
   div.querySelector(".remove").onclick = () => { div.remove(); renumber(); };
+  div.querySelector(".product").onchange = () => applyRules(div);
   itemsEl.appendChild(div);
   renumber();
+}
+
+function rulesFor(productName) {
+  for (const [cat, list] of Object.entries(CATALOG)) {
+    if (list.some(p => p.name === productName)) {
+      return { ...CATEGORY_RULES[cat], ...(PRODUCT_RULES[productName] || {}) };
+    }
+  }
+  return { req: [], label: "Storage / Size", ph: "e.g. 256GB, 46mm" };
+}
+
+function applyRules(div) {
+  const r = rulesFor(div.querySelector(".product").value);
+  for (const f of ["color", "config"]) {
+    const need = r.req.includes(f);
+    const input = div.querySelector("." + f);
+    input.required = need;
+    if (!need) input.classList.remove("invalid");
+    div.querySelector(`.${f}-opt`).textContent = need ? "" : "(optional)";
+  }
+  div.querySelector(".config-label").textContent = r.label;
+  div.querySelector(".config").placeholder = r.ph;
 }
 
 function renumber() {
@@ -314,6 +383,7 @@ function refreshRegion() {
   for (const sel of itemsEl.querySelectorAll(".product")) {
     const keep = sel.value;
     sel.innerHTML = productOptionsHTML(keep);
+    applyRules(sel.closest(".item"));
   }
 }
 
@@ -321,7 +391,7 @@ function refreshFulfil() {
   const delivery = $("f-delivery").checked;
   $("pickupFields").classList.toggle("hidden", delivery);
   $("deliveryFields").classList.toggle("hidden", !delivery);
-  $("store").required = !delivery;
+  for (const id of ["store", "pickDate", "pickTime"]) $(id).required = !delivery;
   for (const id of ["addr1", "city"]) $(id).required = delivery;
   $("postcode").required = delivery && !!region().post;
 }
@@ -355,8 +425,13 @@ function buildMessage() {
       .filter(Boolean).join("\n  ");
     lines.push("Fulfilment: Delivery", `Address:\n  ${addr}`);
   } else {
-    lines.push("Fulfilment: Store pickup", `Store: ${v("store")}`);
+    const when = new Date(`${v("pickDate")}T${v("pickTime")}`);
+    const pretty = isNaN(when) ? `${v("pickDate")} ${v("pickTime")}` :
+      when.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    lines.push("Fulfilment: Store pickup", `Store: ${v("store")}`, `Preferred pickup: ${pretty}`);
   }
+  const n = $("shots").files.length;
+  if (n) lines.push("", `📎 ${n} screenshot${n > 1 ? "s" : ""} with more specs to follow`);
   if (v("notes")) lines.push("", `Notes: ${v("notes")}`);
   return lines.join("\n");
 }
@@ -379,6 +454,35 @@ addItem();
 refreshRegion();
 refreshFulfil();
 $("toAddr").textContent = RECIPIENT;
+document.querySelectorAll(".toAddr").forEach(el => el.textContent = RECIPIENT);
+
+// Pickup date can't be in the past.
+const today = new Date();
+$("pickDate").min = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+// Screenshot thumbnails.
+$("shots").onchange = () => {
+  $("thumbs").innerHTML = "";
+  for (const f of $("shots").files) {
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(f);
+    img.alt = f.name;
+    $("thumbs").appendChild(img);
+  }
+};
+
+// Messages links can only carry text, so screenshots go through the share sheet.
+$("shareShots").onclick = async () => {
+  const files = [...$("shots").files];
+  const data = { files, title: "Apple request screenshots" };
+  if (navigator.canShare && navigator.canShare(data)) {
+    try { await navigator.share(data); } catch (e) { /* user cancelled */ }
+  } else {
+    $("shotFallback").textContent = "Your browser can't share files from here. Open the conversation with " +
+      RECIPIENT + " in Messages, tap + then Photos, and attach the screenshots.";
+    $("shareShots").classList.add("hidden");
+  }
+};
 
 $("region").onchange = () => { refreshRegion(); refreshFulfil(); };
 $("f-pickup").onchange = $("f-delivery").onchange = refreshFulfil;
@@ -396,6 +500,7 @@ $("form").onsubmit = (e) => {
   $("formError").classList.add("hidden");
   lastMessage = buildMessage();
   $("preview").textContent = lastMessage;
+  $("shotStep").classList.toggle("hidden", !$("shots").files.length);
   $("form").classList.add("hidden");
   $("done").classList.remove("hidden");
   window.scrollTo(0, 0);
