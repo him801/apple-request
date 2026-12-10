@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apple Product Request</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #fff; --text: #1d1d1f; --muted: #6e6e73;
+    --line: #d2d2d7; --accent: #0071e3; --accent-hover: #0077ed; --error: #d70015;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --card: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6;
+            --line: #3a3a3c; --accent: #2997ff; --accent-hover: #47a6ff; --error: #ff453a; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { text-align: center; margin-bottom: 24px; }
+  header .logo { font-size: 40px; line-height: 1; }
+  h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin: 8px 0 4px; }
+  header p { color: var(--muted); margin: 0; }
+  section { background: var(--card); border-radius: 18px; padding: 20px; margin-bottom: 16px; }
+  h2 { font-size: 20px; font-weight: 600; margin: 0 0 14px; }
+  label { display: block; font-size: 14px; font-weight: 500; margin: 12px 0 6px; }
+  label .opt { color: var(--muted); font-weight: 400; }
+  input, select, textarea {
+    width: 100%; font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+    appearance: none; -webkit-appearance: none;
+  }
+  select {
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+    background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px;
+  }
+  textarea { min-height: 80px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .invalid { border-color: var(--error) !important; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  @media (max-width: 480px) { .row { grid-template-columns: 1fr; } }
+  .item { border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px 14px; margin-bottom: 12px; position: relative; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+  .item-head strong { font-size: 15px; }
+  .remove { background: none; border: none; color: var(--error); font: inherit; font-size: 14px; cursor: pointer; padding: 4px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label {
+    margin: 0; text-align: center; padding: 12px; border: 1px solid var(--line);
+    border-radius: 12px; cursor: pointer; font-size: 16px;
+  }
+  .seg input:checked + label { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+  .btn {
+    display: block; width: 100%; border: none; border-radius: 980px; padding: 14px;
+    font: inherit; font-weight: 600; cursor: pointer; text-align: center;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .btn-link { background: none; color: var(--accent); padding: 8px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  .error-msg { color: var(--error); font-size: 14px; margin: 10px 0 0; text-align: center; }
+  .hidden { display: none !important; }
+  #done pre {
+    white-space: pre-wrap; background: var(--bg); padding: 14px; border-radius: 12px;
+    font: 14px/1.5 ui-monospace, "SF Mono", Menlo, monospace; margin: 12px 0;
+  }
+  #done .btn { margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo" aria-hidden="true"></div>
+    <h1>Apple Product Request</h1>
+    <p>Tell me what you'd like. Your request is sent to me as an iMessage from your own device.</p>
+  </header>
+
+  <form id="form" novalidate>
+    <section>
+      <h2>Region</h2>
+      <label for="region">Where are you shopping from?</label>
+      <select id="region" required></select>
+      <p class="hint">The product list updates to match what's sold in your region.</p>
+    </section>
+
+    <section>
+      <h2>Products</h2>
+      <div id="items"></div>
+      <button type="button" class="btn btn-secondary" id="addItem">+ Add another product</button>
+    </section>
+
+    <section>
+      <h2>Your details</h2>
+      <label for="name">Full name</label>
+      <input id="name" autocomplete="name" required>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" required>
+      <label for="phone">Local phone number</label>
+      <input id="phone" type="tel" autocomplete="tel" inputmode="tel" required>
+    </section>
+
+    <section>
+      <h2>How would you like to get it?</h2>
+      <div class="seg" role="radiogroup">
+        <input type="radio" name="fulfil" id="f-pickup" value="pickup" checked>
+        <label for="f-pickup">Store pickup</label>
+        <input type="radio" name="fulfil" id="f-delivery" value="delivery">
+        <label for="f-delivery">Delivery</label>
+      </div>
+
+      <div id="pickupFields">
+        <label for="store">Which Apple Store?</label>
+        <input id="store" list="storeList" placeholder="Start typing a store name" required>
+        <datalist id="storeList"></datalist>
+        <p class="hint">Pick a suggestion or type any store name.</p>
+      </div>
+
+      <div id="deliveryFields" class="hidden">
+        <label for="addr1">Street address</label>
+        <input id="addr1" autocomplete="address-line1">
+        <label for="addr2">Apartment, suite, etc. <span class="opt">(optional)</span></label>
+        <input id="addr2" autocomplete="address-line2">
+        <div class="row">
+          <div>
+            <label for="city">City</label>
+            <input id="city" autocomplete="address-level2">
+          </div>
+          <div>
+            <label for="state"><span id="stateLabel">State / Province</span> <span class="opt">(if applicable)</span></label>
+            <input id="state" autocomplete="address-level1">
+          </div>
+        </div>
+        <label for="postcode"><span id="postLabel">Postal code</span></label>
+        <input id="postcode" autocomplete="postal-code">
+      </div>
+    </section>
+
+    <section>
+      <h2>Anything else? <span class="opt" style="font-weight:400;font-size:15px">(optional)</span></h2>
+      <textarea id="notes" placeholder="Deadline, engraving, gift, trade-in, etc."></textarea>
+    </section>
+
+    <button type="submit" class="btn btn-primary">Send request via iMessage</button>
+    <p id="formError" class="error-msg hidden">Please fill in the highlighted fields.</p>
+  </form>
+
+  <section id="done" class="hidden">
+    <h2>Almost done</h2>
+    <p>Messages should have opened with your request. <strong>Tap Send</strong> to deliver it.</p>
+    <p class="hint">If Messages didn't open, copy the text below and send it as an iMessage to <strong id="toAddr"></strong>.</p>
+    <pre id="preview"></pre>
+    <button type="button" class="btn btn-primary" id="openAgain">Open Messages again</button>
+    <button type="button" class="btn btn-secondary" id="copyBtn">Copy message</button>
+    <button type="button" class="btn btn-link" id="editBtn">Edit request</button>
+  </section>
+</main>
+
+<script>
+/* ================= CONFIG: edit this section ================= */
+
+const RECIPIENT = "thisisfan@me.com";
+
+// Product lineup by category. "only" limits a product to the listed region codes;
+// "except" hides it in the listed region codes. Names only, no prices.
+// Lineup taken from apple.com on 2026-12-10. Regional limits were checked
+// against each region's apple.com/<region>/ product page.
+const CATALOG = {
+  "iPhone": [
+    { name: "iPhone Duo" }, { name: "iPhone 18 Pro Max" }, { name: "iPhone 18 Pro" },
+    { name: "iPhone Air" }, { name: "iPhone 17" }, { name: "iPhone 17e" }, { name: "iPhone 16" }
+  ],
+  "Mac": [
+    { name: "MacBook Neo" },
+    { name: "MacBook Air 13-inch" }, { name: "MacBook Air 15-inch" },
+    { name: "MacBook Pro 14-inch" }, { name: "MacBook Pro 16-inch" },
+    { name: "iMac" }, { name: "Mac mini" }, { name: "Mac Studio" }
+  ],
+  "iPad": [
+    { name: "iPad Pro 13-inch" }, { name: "iPad Pro 11-inch" },
+    { name: "iPad Air 13-inch" }, { name: "iPad Air 11-inch" },
+    { name: "iPad" }, { name: "iPad mini" }
+  ],
+  "Apple Watch": [
+    { name: "Apple Watch Series 12" }, { name: "Apple Watch Ultra 4" }, { name: "Apple Watch SE 3" },
+    { name: "Apple Watch Nike" }, { name: "Apple Watch Hermès" }
+  ],
+  "AirPods": [
+    { name: "AirPods 5" }, { name: "AirPods 5 with Wireless Charging Case" },
+    { name: "AirPods Pro 3" }, { name: "AirPods Max 2" }
+  ],
+  "Apple Vision Pro": [
+    { name: "Apple Vision Pro", only: ["US","CA","UK","DE","FR","AU","JP","CN","HK","TW","SG","KR","AE"] }
+  ],
+  "TV & Home": [
+    { name: "Apple TV 4K" }, { name: "HomePod" }, { name: "HomePod mini 2" },
+    { name: "Apple HomeView", only: ["US","CA","UK","AU","NZ","SG","IN"] }
+  ],
+  "Displays": [
+    { name: "Studio Display" }, { name: "Studio Display XDR" }
+  ],
+  "Accessories": [
+    { name: "AirTag" }, { name: "Apple Pencil Pro" }, { name: "Apple Pencil (USB-C)" },
+    { name: "Magic Keyboard (for iPad)" }, { name: "Magic Keyboard / Mouse / Trackpad (for Mac)" },
+    { name: "Other accessory (describe in specs)" }
+  ]
+};
+
+// Regions with a few suggested Apple Stores (friends can type any store).
+const REGIONS = [
+  { code: "US", name: "United States", state: "State", post: "ZIP code",
+    stores: ["Apple Fifth Avenue (New York)", "Apple Union Square (San Francisco)", "Apple The Grove (Los Angeles)", "Apple Michigan Avenue (Chicago)", "Apple Georgetown (Washington, DC)"] },
+  { code: "CA", name: "Canada", state: "Province", post: "Postal code",
+    stores: ["Apple Eaton Centre (Toronto)", "Apple Pacific Centre (Vancouver)", "Apple Sainte-Catherine (Montréal)"] },
+  { code: "UK", name: "United Kingdom", state: "County", post: "Postcode",
+    stores: ["Apple Regent Street (London)", "Apple Covent Garden (London)", "Apple Battersea (London)", "Apple Trafford Centre (Manchester)"] },
+  { code: "IE", name: "Ireland", state: "County", post: "Eircode", stores: [] },
+  { code: "DE", name: "Germany", state: "State", post: "Postleitzahl",
+    stores: ["Apple Rosenstraße (Berlin)", "Apple Marienplatz (München)", "Apple Jungfernstieg (Hamburg)"] },
+  { code: "FR", name: "France", state: "Region", post: "Code postal",
+    stores: ["Apple Champs-Élysées (Paris)", "Apple Opéra (Paris)", "Apple Marché Saint-Germain (Paris)"] },
+  { code: "IT", name: "Italy", state: "Province", post: "CAP", stores: ["Apple Via del Corso (Roma)", "Apple Piazza Liberty (Milano)"] },
+  { code: "ES", name: "Spain", state: "Province", post: "Código postal", stores: ["Apple Passeig de Gràcia (Barcelona)", "Apple Puerta del Sol (Madrid)"] },
+  { code: "NL", name: "Netherlands", state: "Province", post: "Postcode", stores: ["Apple Amsterdam"] },
+  { code: "AU", name: "Australia", state: "State / Territory", post: "Postcode",
+    stores: ["Apple Sydney", "Apple Melbourne Central", "Apple Brisbane"] },
+  { code: "NZ", name: "New Zealand", state: "Region", post: "Postcode", stores: [] },
+  { code: "JP", name: "Japan", state: "Prefecture", post: "Postal code",
+    stores: ["Apple Ginza (Tokyo)", "Apple Shibuya (Tokyo)", "Apple Marunouchi (Tokyo)", "Apple Shinsaibashi (Osaka)"] },
+  { code: "CN", name: "China mainland", state: "Province", post: "Postal code",
+    stores: ["Apple Sanlitun (Beijing)", "Apple Nanjing East (Shanghai)", "Apple Tianhuan (Guangzhou)"] },
+  { code: "HK", name: "Hong Kong", state: "District", post: "",
+    stores: ["Apple Causeway Bay", "Apple Canton Road", "Apple ifc mall", "Apple Festival Walk", "Apple New Town Plaza"] },
+  { code: "TW", name: "Taiwan", state: "City / County", post: "Postal code", stores: ["Apple Taipei 101", "Apple Xinyi A13 (Taipei)"] },
+  { code: "MO", name: "Macau", state: "", post: "", stores: ["Apple Cotai Central", "Apple Galaxy Macau"] },
+  { code: "SG", name: "Singapore", state: "", post: "Postal code",
+    stores: ["Apple Orchard Road", "Apple Marina Bay Sands", "Apple Jewel Changi Airport"] },
+  { code: "KR", name: "South Korea", state: "Province", post: "Postal code", stores: ["Apple Garosugil (Seoul)", "Apple Myeongdong (Seoul)"] },
+  { code: "IN", name: "India", state: "State", post: "PIN code", stores: ["Apple BKC (Mumbai)", "Apple Saket (Delhi)"] },
+  { code: "AE", name: "United Arab Emirates", state: "Emirate", post: "", stores: ["Apple Dubai Mall", "Apple Yas Mall (Abu Dhabi)"] },
+  { code: "MY", name: "Malaysia", state: "State", post: "Postcode", stores: ["Apple The Exchange TRX (Kuala Lumpur)"] },
+  { code: "TH", name: "Thailand", state: "Province", post: "Postal code", stores: ["Apple Central World (Bangkok)", "Apple Iconsiam (Bangkok)"] },
+  { code: "MX", name: "Mexico", state: "State", post: "Código postal", stores: ["Apple Antara (Ciudad de México)"] },
+  { code: "OTHER", name: "Other region", state: "State / Province", post: "Postal code", stores: [] }
+];
+
+/* ============================================================= */
+
+const $ = (id) => document.getElementById(id);
+const itemsEl = $("items");
+let lastMessage = "";
+
+function region() { return REGIONS.find(r => r.code === $("region").value) || REGIONS[0]; }
+
+function availableCatalog(code) {
+  const out = {};
+  for (const [cat, list] of Object.entries(CATALOG)) {
+    const prods = list.filter(p =>
+      (!p.only || p.only.includes(code)) && (!p.except || !p.except.includes(code)));
+    if (prods.length) out[cat] = prods;
+  }
+  return out;
+}
+
+function productOptionsHTML(selected) {
+  const cat = availableCatalog(region().code);
+  let html = '<option value="">Choose a product</option>';
+  for (const [c, list] of Object.entries(cat)) {
+    html += `<optgroup label="${c}">` +
+      list.map(p => `<option${p.name === selected ? " selected" : ""}>${p.name}</option>`).join("") +
+      "</optgroup>";
+  }
+  return html;
+}
+
+function addItem() {
+  const div = document.createElement("div");
+  div.className = "item";
+  div.innerHTML = `
+    <div class="item-head"><strong></strong><button type="button" class="remove">Remove</button></div>
+    <label>Product</label>
+    <select class="product" required>${productOptionsHTML()}</select>
+    <div class="row">
+      <div><label>Color <span class="opt">(optional)</span></label><input class="color" placeholder="e.g. Space Black"></div>
+      <div><label>Storage / Size <span class="opt">(optional)</span></label><input class="config" placeholder="e.g. 256GB, 46mm"></div>
+    </div>
+    <div class="row">
+      <div><label>Quantity</label><input class="qty" type="number" min="1" value="1" inputmode="numeric" required></div>
+      <div><label>Other specs <span class="opt">(optional)</span></label><input class="specs" placeholder="e.g. chip, RAM, band size"></div>
+    </div>`;
+  div.querySelector(".remove").onclick = () => { div.remove(); renumber(); };
+  itemsEl.appendChild(div);
+  renumber();
+}
+
+function renumber() {
+  const items = [...itemsEl.children];
+  items.forEach((el, i) => {
+    el.querySelector(".item-head strong").textContent = `Item ${i + 1}`;
+    el.querySelector(".remove").classList.toggle("hidden", items.length === 1);
+  });
+}
+
+function refreshRegion() {
+  const r = region();
+  $("storeList").innerHTML = r.stores.map(s => `<option value="${s}">`).join("");
+  $("stateLabel").textContent = r.state || "State / Province";
+  $("postLabel").textContent = r.post || "Postal code";
+  for (const sel of itemsEl.querySelectorAll(".product")) {
+    const keep = sel.value;
+    sel.innerHTML = productOptionsHTML(keep);
+  }
+}
+
+function refreshFulfil() {
+  const delivery = $("f-delivery").checked;
+  $("pickupFields").classList.toggle("hidden", delivery);
+  $("deliveryFields").classList.toggle("hidden", !delivery);
+  $("store").required = !delivery;
+  for (const id of ["addr1", "city"]) $(id).required = delivery;
+  $("postcode").required = delivery && !!region().post;
+}
+
+function validate() {
+  let ok = true;
+  const fields = $("form").querySelectorAll("input, select, textarea");
+  for (const f of fields) {
+    if (f.type === "radio") continue;
+    const hidden = f.closest(".hidden");
+    const bad = !hidden && !f.checkValidity();
+    f.classList.toggle("invalid", bad);
+    if (bad) ok = false;
+  }
+  if (!itemsEl.children.length) ok = false;
+  return ok;
+}
+
+function buildMessage() {
+  const r = region();
+  const v = (id) => $(id).value.trim();
+  const lines = ["🍎 APPLE PRODUCT REQUEST", "", `Region: ${r.name}`, "", "Items:"];
+  [...itemsEl.children].forEach((el, i) => {
+    const q = (c) => el.querySelector(c).value.trim();
+    const extras = [q(".color"), q(".config"), q(".specs")].filter(Boolean).join(", ");
+    lines.push(`${i + 1}. ${q(".product")} × ${q(".qty") || 1}${extras ? ` (${extras})` : ""}`);
+  });
+  lines.push("", `Name: ${v("name")}`, `Email: ${v("email")}`, `Phone: ${v("phone")}`, "");
+  if ($("f-delivery").checked) {
+    const addr = [v("addr1"), v("addr2"), [v("city"), v("state"), v("postcode")].filter(Boolean).join(", "), r.code === "OTHER" ? "" : r.name]
+      .filter(Boolean).join("\n  ");
+    lines.push("Fulfilment: Delivery", `Address:\n  ${addr}`);
+  } else {
+    lines.push("Fulfilment: Store pickup", `Store: ${v("store")}`);
+  }
+  if (v("notes")) lines.push("", `Notes: ${v("notes")}`);
+  return lines.join("\n");
+}
+
+function smsLink(body) {
+  // Apple devices use "sms:addr&body=", others use "sms:addr?body=".
+  const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+  return `sms:${RECIPIENT}${apple ? "&" : "?"}body=${encodeURIComponent(body)}`;
+}
+
+function openMessages() { window.location.href = smsLink(lastMessage); }
+
+// --- init ---
+$("region").innerHTML = REGIONS.map(r => `<option value="${r.code}">${r.name}</option>`).join("");
+const lang = (navigator.language || "").toUpperCase();
+const guess = REGIONS.find(r => lang.endsWith("-" + r.code) || (r.code === "UK" && lang.endsWith("-GB")));
+if (guess) $("region").value = guess.code;
+
+addItem();
+refreshRegion();
+refreshFulfil();
+$("toAddr").textContent = RECIPIENT;
+
+$("region").onchange = () => { refreshRegion(); refreshFulfil(); };
+$("f-pickup").onchange = $("f-delivery").onchange = refreshFulfil;
+$("addItem").onclick = addItem;
+$("form").addEventListener("input", (e) => e.target.classList.remove("invalid"));
+
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  if (!validate()) {
+    $("formError").classList.remove("hidden");
+    const first = document.querySelector(".invalid");
+    if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  $("formError").classList.add("hidden");
+  lastMessage = buildMessage();
+  $("preview").textContent = lastMessage;
+  $("form").classList.add("hidden");
+  $("done").classList.remove("hidden");
+  window.scrollTo(0, 0);
+  openMessages();
+};
+
+$("openAgain").onclick = openMessages;
+$("copyBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText(lastMessage); $("copyBtn").textContent = "Copied ✓"; }
+  catch { $("copyBtn").textContent = "Select the text above to copy"; }
+  setTimeout(() => $("copyBtn").textContent = "Copy message", 2000);
+};
+$("editBtn").onclick = () => { $("done").classList.add("hidden"); $("form").classList.remove("hidden"); };
+</script>
+</body>
+</html>
