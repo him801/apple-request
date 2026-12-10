@@ -134,7 +134,7 @@
           </div>
           <div>
             <label for="pickTime">Preferred time</label>
-            <input id="pickTime" type="time" step="900" required>
+            <select id="pickTime" required></select>
           </div>
         </div>
         <p class="hint">Some regions need a pickup slot. I'll confirm the closest available one.</p>
@@ -459,6 +459,16 @@ document.querySelectorAll(".toAddr").forEach(el => el.textContent = RECIPIENT);
 // Pickup date can't be in the past.
 const today = new Date();
 $("pickDate").min = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+// Pickup time slots, every 30 minutes from 09:00 to 21:00.
+{
+  let html = '<option value="">Choose a time</option>';
+  for (let m = 9 * 60; m <= 21 * 60; m += 30) {
+    const t = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    html += `<option value="${t}">${t}</option>`;
+  }
+  $("pickTime").innerHTML = html;
+}
 
 // Screenshot thumbnails.
 $("shots").onchange = () => {
