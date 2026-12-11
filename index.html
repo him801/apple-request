@@ -141,6 +141,7 @@
       </div>
 
       <div id="deliveryFields" class="hidden">
+        <p class="hint">Please write your address in <strong>English</strong>.</p>
         <label for="addr1">Street address</label>
         <input id="addr1" autocomplete="address-line1">
         <label for="addr2">Apartment, suite, etc. <span class="opt">(optional)</span></label>
@@ -157,6 +158,7 @@
         </div>
         <label for="postcode"><span id="postLabel">Postal code</span></label>
         <input id="postcode" autocomplete="postal-code">
+        <p id="addrError" class="error-msg hidden" style="text-align:left">The address must be in English. Please use English letters and numbers only.</p>
       </div>
     </section>
 
@@ -396,6 +398,16 @@ function refreshFulfil() {
   $("postcode").required = delivery && !!region().post;
 }
 
+const ADDRESS_FIELDS = ["addr1", "addr2", "city", "state", "postcode"];
+
+// Converts what can be converted to plain English characters:
+// accents (é → e), full-width characters (１２，→ 12,), smart quotes and dashes.
+function toEnglishChars(s) {
+  return s.normalize("NFKD").replace(/[̀-ͯ]/g, "")
+    .replace(/[‘’‚′]/g, "'").replace(/[“”„″]/g, '"').replace(/[–—−]/g, "-")
+    .replace(/　/g, " ").replace(/[ß]/g, "ss").replace(/[Øø]/g, m => m === "Ø" ? "O" : "o");
+}
+
 function validate() {
   let ok = true;
   const fields = $("form").querySelectorAll("input, select, textarea");
@@ -407,7 +419,17 @@ function validate() {
     if (bad) ok = false;
   }
   if (!itemsEl.children.length) ok = false;
-  return ok;
+  // Address must be in English (plain ASCII), only when delivery is chosen.
+  let addrBad = false;
+  if ($("f-delivery").checked) {
+    for (const id of ADDRESS_FIELDS) {
+      const el = $(id);
+      el.value = toEnglishChars(el.value);
+      if (!/^[\x20-\x7E]*$/.test(el.value)) { el.classList.add("invalid"); addrBad = true; }
+    }
+  }
+  $("addrError").classList.toggle("hidden", !addrBad);
+  return ok && !addrBad;
 }
 
 function buildMessage() {
@@ -459,6 +481,16 @@ document.querySelectorAll(".toAddr").forEach(el => el.textContent = RECIPIENT);
 // Pickup date can't be in the past.
 const today = new Date();
 $("pickDate").min = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+// Clean address fields when the user leaves each one.
+for (const id of ADDRESS_FIELDS) {
+  $(id).addEventListener("blur", () => {
+    const el = $(id), clean = toEnglishChars(el.value);
+    if (clean !== el.value) el.value = clean;
+    if (/^[\x20-\x7E]*$/.test(clean)) el.classList.remove("invalid");
+    if (!ADDRESS_FIELDS.some(f => $(f).classList.contains("invalid"))) $("addrError").classList.add("hidden");
+  });
+}
 
 // Pickup time slots, every 30 minutes from 09:00 to 21:00.
 {
